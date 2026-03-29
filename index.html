@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Halal Energy">
+<meta name="application-name" content="Halal Energy Fuel Tracker">
+<meta name="theme-color" content="#0a1628">
+<meta name="description" content="Fuel tracking & expenses system for Halal Energy Petrol Station">
+<title>⛽ Halal Energy — Fuel Tracker</title>
+
+<script>
+const manifest = {
+  name:"Halal Energy Fuel Tracker",short_name:"Halal Energy",
+  description:"Daily fuel tracking & expenses for Halal Energy Petrol Station",
+  start_url:"./",display:"standalone",
+  background_color:"#0a1628",theme_color:"#0a1628",orientation:"portrait",
+  icons:[
+    {src:"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%230a1628'/><text x='96' y='130' font-size='110' text-anchor='middle'>⛽</text></svg>`),sizes:"192x192",type:"image/svg+xml"},
+    {src:"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%230a1628'/><text x='256' y='360' font-size='300' text-anchor='middle'>⛽</text></svg>`),sizes:"512x512",type:"image/svg+xml"}
+  ]
+};
+const blob=new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});
+const manifestURL=URL.createObjectURL(blob);
+document.addEventListener('DOMContentLoaded',()=>{const l=document.createElement('link');l.rel='manifest';l.href=manifestURL;document.head.appendChild(l);});
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --navy:#0a1628;--navy-mid:#112240;--navy-card:#172a45;
+  --gold:#c9a84c;--gold-lt:#e8c56a;--gold-dim:#9a7a30;
+  --green:#2dd4bf;--red:#fb7185;--amber:#fbbf24;
+  --rose:#f43f5e;--purple:#a78bfa;
+  --muted:#64748b;--border:rgba(201,168,76,0.15);
+  --white:#f1f5f9;--radius:16px;--radius-sm:10px;
+  --shadow:0 8px 32px rgba(0,0,0,0.5);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{font-family:'DM Sans',sans-serif;background:var(--navy);color:var(--white);height:100dvh;display:flex;flex-direction:column}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 70% 50% at 15% 0%,rgba(201,168,76,.10) 0%,transparent 55%),radial-gradient(ellipse 50% 40% at 85% 100%,rgba(45,212,191,.06) 0%,transparent 55%);pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;max-width:480px;width:100%;margin:0 auto;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 16px 10px;background:rgba(10,22,40,.95);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-icon{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--gold-dim),var(--gold));display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.brand-name{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;background:linear-gradient(90deg,var(--gold-lt),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-.3px;line-height:1.1}
+.brand-sub{font-size:9px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-top:1px}
+.header-right{display:flex;align-items:center;gap:8px}
+.header-date{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--border);padding:4px 10px;border-radius:20px}
+.install-btn{background:var(--gold);color:var(--navy);border:none;border-radius:8px;padding:6px 10px;font-size:10px;font-weight:700;cursor:pointer;display:none;align-items:center;gap:4px;font-family:'Syne',sans-serif}
+.install-btn.visible{display:flex}
+nav{display:flex;background:var(--navy-mid);border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+.tab{flex:1;min-width:58px;padding:10px 2px 8px;text-align:center;font-size:9px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;user-select:none;white-space:nowrap}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold)}
+.tab-ico{font-size:15px;display:block;margin-bottom:2px}
+.page{display:none;flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+.page.active{display:block}
+.sh{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sh::after{content:'';flex:1;height:1px;background:var(--border);margin-left:6px}
+.card{background:var(--navy-card);border:1px solid var(--border);border-radius:var(--radius);padding:15px;margin-bottom:12px}
+.ct{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin-bottom:13px;display:flex;align-items:center;gap:6px}
+.fg{margin-bottom:11px}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:11px}
+label{display:block;font-size:10px;font-weight:500;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px}
+.req::after{content:' ✦';color:var(--gold);font-size:8px}
+input,select{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(201,168,76,.2);border-radius:var(--radius-sm);color:var(--white);font-family:'DM Sans',sans-serif;font-size:15px;padding:12px 13px;outline:none;transition:border-color .2s,background .2s;-webkit-appearance:none;appearance:none}
+input:focus,select:focus{border-color:var(--gold);background:rgba(201,168,76,.07)}
+input::placeholder{color:var(--muted);font-size:13px}
+select option{background:var(--navy-mid);color:var(--white)}
+.ps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:11px}
+.pb{padding:11px 4px;border-radius:var(--radius-sm);border:1.5px solid rgba(201,168,76,.2);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;text-align:center;transition:all .2s}
+.pb:active{transform:scale(.96)}
+.pb .pi{font-size:20px;display:block;margin-bottom:3px}
+.pb.sel[data-p="Petrol"]{border-color:#2dd4bf;color:#2dd4bf;background:rgba(45,212,191,.1)}
+.pb.sel[data-p="Diesel"]{border-color:var(--gold);color:var(--gold);background:rgba(201,168,76,.1)}
+.pb.sel[data-p="Kerosene"]{border-color:#a78bfa;color:#a78bfa;background:rgba(167,139,250,.1)}
+.psel{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:11px}
+.pmp{padding:9px 3px;border-radius:8px;border:1.5px solid rgba(201,168,76,.2);background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:12px;cursor:pointer;text-align:center;transition:all .2s}
+.pmp.sel{border-color:var(--green);color:var(--green);background:rgba(45,212,191,.1)}
+.cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:11px}
+.cat-btn{padding:10px 4px;border-radius:var(--radius-sm);border:1.5px solid rgba(201,168,76,.2);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:10px;font-weight:700;cursor:pointer;text-align:center;transition:all .2s;line-height:1.3}
+.cat-btn .ci{font-size:18px;display:block;margin-bottom:3px}
+.cat-btn:active{transform:scale(.96)}
+.cat-btn.sel{border-color:var(--rose);color:var(--rose);background:rgba(244,63,94,.1)}
+.pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:11px}
+.pay-btn{padding:10px;border-radius:var(--radius-sm);border:1.5px solid rgba(201,168,76,.2);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;text-align:center;transition:all .2s}
+.pay-btn.sel{border-color:var(--amber);color:var(--amber);background:rgba(251,191,36,.1)}
+.af{background:rgba(45,212,191,.05);border:1px solid rgba(45,212,191,.2);border-radius:var(--radius-sm);padding:11px 13px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.af-lbl{font-size:11px;color:var(--muted)}
+.af-val{font-family:'DM Mono',monospace;font-size:17px;font-weight:500;color:var(--green)}
+.exp-amt-disp{background:rgba(244,63,94,.05);border:1px solid rgba(244,63,94,.2);border-radius:var(--radius-sm);padding:13px;margin-bottom:11px;text-align:center;display:none}
+.exp-amt-big{font-family:'DM Mono',monospace;font-size:30px;font-weight:500;color:var(--rose)}
+.exp-amt-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-top:3px}
+.vd{border-radius:var(--radius-sm);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:10px;display:none}
+.vd.ok{background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.25)}
+.vd.warn{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25)}
+.vd.alert{background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.25)}
+.vs{font-size:13px;font-weight:700}
+.vs.ok{color:#2dd4bf}.vs.warn{color:#fbbf24}.vs.alert{color:#fb7185}
+.btn{width:100%;padding:15px;border-radius:var(--radius-sm);border:none;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:.3px}
+.btn:active{transform:scale(.98)}
+.btn-g{background:linear-gradient(135deg,var(--gold-dim),var(--gold));color:var(--navy)}
+.btn-rose{background:linear-gradient(135deg,#be123c,var(--rose));color:#fff}
+.btn-sec{background:rgba(255,255,255,.06);color:var(--white);border:1px solid var(--border)}
+.btn-danger{background:rgba(251,113,133,.15);color:#fb7185;border:1px solid rgba(251,113,133,.3)}
+.btn+.btn{margin-top:8px}
+.kg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.kc{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.kl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:7px}
+.kv{font-family:'DM Mono',monospace;font-size:22px;font-weight:500}
+.kv.p{color:#2dd4bf}.kv.d{color:var(--gold)}.kv.k{color:#a78bfa}.kv.t{color:var(--white)}.kv.e{color:var(--rose)}
+.ku{font-size:9px;color:var(--muted);margin-top:3px}
+.sb{margin-bottom:12px}
+.sb-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:5px}
+.sb-t{height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
+.sb-f{height:100%;border-radius:3px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.fp{background:linear-gradient(90deg,#2dd4bf,#06b6d4)}
+.fd{background:linear-gradient(90deg,var(--gold-dim),var(--gold))}
+.fk{background:linear-gradient(90deg,#a78bfa,#8b5cf6)}
+.fe{background:linear-gradient(90deg,#f43f5e,#e11d48)}
+.rl{display:flex;flex-direction:column;gap:9px}
+.rc{background:var(--navy-card);border:1px solid var(--border);border-radius:12px;padding:13px 13px 13px 16px;position:relative;overflow:hidden}
+.rc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.rc.petrol::before{background:#2dd4bf}.rc.diesel::before{background:var(--gold)}.rc.kerosene::before{background:#a78bfa}
+.rh{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:9px}
+.rm{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)}
+.rp{font-family:'Syne',sans-serif;font-size:12px;font-weight:700}
+.rp.petrol{color:#2dd4bf}.rp.diesel{color:var(--gold)}.rp.kerosene{color:#a78bfa}
+.rb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rs{text-align:center}
+.rsv{font-family:'DM Mono',monospace;font-size:13px;font-weight:500}
+.rsk{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-top:1px}
+.rv{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;padding:3px 7px;border-radius:20px}
+.rv.ok{background:rgba(45,212,191,.12);color:#2dd4bf}
+.rv.warn{background:rgba(251,191,36,.12);color:#fbbf24}
+.rv.alert{background:rgba(251,113,133,.12);color:#fb7185}
+.rdel{position:absolute;top:9px;right:9px;background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px;line-height:1}
+.ec{background:var(--navy-card);border:1px solid rgba(244,63,94,.18);border-radius:12px;padding:13px 13px 13px 16px;position:relative;overflow:hidden}
+.ec::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--rose)}
+.ec-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7px}
+.ec-cat{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--rose);display:flex;align-items:center;gap:5px}
+.ec-amount{font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--rose)}
+.ec-meta{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:6px}
+.ec-desc{font-size:10px;color:var(--muted);font-style:italic}
+.ec-pay{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:2px 8px;border-radius:10px;background:rgba(251,191,36,.12);color:var(--amber);border:1px solid rgba(251,191,36,.2)}
+.fb{display:flex;gap:7px;margin-bottom:13px;overflow-x:auto;padding-bottom:3px;-webkit-overflow-scrolling:touch}
+.fb::-webkit-scrollbar{display:none}
+.fbtn{padding:6px 13px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;white-space:nowrap;transition:all .2s}
+.fbtn.active{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:700}
+.fbtn.exp-active{background:var(--rose);color:#fff;border-color:var(--rose);font-weight:700}
+.do{background:var(--navy-card);border:1px solid var(--border);border-radius:var(--radius);padding:17px;margin-bottom:11px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all .2s}
+.do:hover{border-color:var(--gold)}
+.di{font-size:32px;min-width:44px;text-align:center}
+.dinfo h3{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;margin-bottom:3px;color:var(--gold-lt)}
+.dinfo p{font-size:11px;color:var(--muted);line-height:1.5}
+.empty{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-ico{font-size:40px;margin-bottom:12px;opacity:.4}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--navy-mid);border:1px solid var(--border);color:var(--white);padding:11px 18px;border-radius:40px;font-size:12px;font-weight:500;z-index:9999;transition:transform .3s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;box-shadow:var(--shadow);display:flex;align-items:center;gap:7px}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#installBanner{display:none;background:linear-gradient(135deg,var(--gold-dim),var(--gold));padding:10px 16px;flex-shrink:0;align-items:center;justify-content:space-between}
+#installBanner.show{display:flex}
+.ib-text{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--navy)}
+.ib-sub{font-size:10px;color:rgba(10,22,40,.7);margin-top:1px}
+.ib-btn{background:var(--navy);color:var(--gold);border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;white-space:nowrap}
+.input-pfx{position:relative}
+.input-pfx::before{content:'UGX';position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;font-weight:500;z-index:1;pointer-events:none}
+.input-pfx input{padding-left:48px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div id="installBanner">
+  <div><div class="ib-text">⛽ Install Halal Energy App</div><div class="ib-sub">Add to home screen for offline access</div></div>
+  <button class="ib-btn" onclick="triggerInstall()">Install ↓</button>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">⛽</div>
+    <div class="brand-text">
+      <div class="brand-name">HALAL ENERGY</div>
+      <div class="brand-sub">Fuel Tracker</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-date" id="hDate"></div>
+    <button class="install-btn" id="installBtn" onclick="triggerInstall()">📲 Install</button>
+  </div>
+</header>
+
+<nav>
+  <div class="tab active" onclick="goTab('entry',this)"><span class="tab-ico">📝</span>Entry</div>
+  <div class="tab" onclick="goTab('expenses',this)"><span class="tab-ico">💸</span>Expenses</div>
+  <div class="tab" onclick="goTab('records',this)"><span class="tab-ico">📋</span>Records</div>
+  <div class="tab" onclick="goTab('dash',this)"><span class="tab-ico">📊</span>Dashboard</div>
+  <div class="tab" onclick="goTab('export',this)"><span class="tab-ico">⬇️</span>Export</div>
+</nav>
+
+<!-- ═══════════ FUEL ENTRY ═══════════ -->
+<div class="page active" id="page-entry">
+  <div class="sh">📝 Daily Entry</div>
+  <div class="card">
+    <div class="ct">📅 Session Info</div>
+    <div class="fr">
+      <div class="fg"><label class="req">Date</label><input type="date" id="eDate"></div>
+      <div class="fg"><label>Attendant</label><input type="text" id="eAtt" placeholder="Name"></div>
+    </div>
+    <div class="fg">
+      <label class="req">Pump Number</label>
+      <div class="psel">
+        <button class="pmp" data-pump="P1" onclick="selPump('P1')">P1</button>
+        <button class="pmp" data-pump="P2" onclick="selPump('P2')">P2</button>
+        <button class="pmp" data-pump="P3" onclick="selPump('P3')">P3</button>
+        <button class="pmp" data-pump="P4" onclick="selPump('P4')">P4</button>
+        <button class="pmp" data-pump="P5" onclick="selPump('P5')">P5</button>
+        <button class="pmp" data-pump="P6" onclick="selPump('P6')">P6</button>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="req">Fuel Product</label>
+      <div class="ps">
+        <button class="pb" data-p="Petrol" onclick="selProd('Petrol')"><span class="pi">🟢</span>Petrol</button>
+        <button class="pb" data-p="Diesel" onclick="selProd('Diesel')"><span class="pi">🟡</span>Diesel</button>
+        <button class="pb" data-p="Kerosene" onclick="selProd('Kerosene')"><span class="pi">🟣</span>Kerosene</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">🔢 Meter Readings</div>
+    <div class="fr">
+      <div class="fg"><label class="req">Opening Meter</label><input type="number" id="eOM" placeholder="0.00" step="0.01" oninput="calc()"></div>
+      <div class="fg"><label class="req">Closing Meter</label><input type="number" id="eCM" placeholder="0.00" step="0.01" oninput="calc()"></div>
+    </div>
+    <div class="af"><span class="af-lbl">⚡ Liters Sold (auto)</span><span class="af-val" id="aLS">—</span></div>
+  </div>
+  <div class="card">
+    <div class="ct">🛢️ Tank Stock</div>
+    <div class="fr">
+      <div class="fg"><label class="req">Opening Stock (L)</label><input type="number" id="eTO" placeholder="0.00" step="0.01" oninput="calc()"></div>
+      <div class="fg"><label>Deliveries (L)</label><input type="number" id="eDL" placeholder="0.00" step="0.01" oninput="calc()"></div>
+    </div>
+    <div class="fg"><label class="req">Actual Dip Reading (L)</label><input type="number" id="eDip" placeholder="Dipstick reading" step="0.01" oninput="calc()"></div>
+    <div class="af"><span class="af-lbl">⚡ Tank Closing Stock (auto)</span><span class="af-val" id="aTC">—</span></div>
+    <div class="vd" id="vDisp">
+      <div><div style="font-size:10px;color:var(--muted);margin-bottom:3px">VARIANCE</div><div class="af-val" id="vVal" style="font-size:19px"></div></div>
+      <span class="vs" id="vStatus"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">📝 Notes</div>
+    <div class="fg"><input type="text" id="eNotes" placeholder="Optional observations..."></div>
+  </div>
+  <button class="btn btn-g" onclick="save()">✅ Save Fuel Entry</button>
+  <button class="btn btn-sec" onclick="clearF()">🔄 Clear Form</button>
+</div>
+
+<!-- ═══════════ EXPENSES ═══════════ -->
+<div class="page" id="page-expenses">
+  <div class="sh">💸 Expenses</div>
+  <div class="card">
+    <div class="ct">📅 Expense Details</div>
+    <div class="fr">
+      <div class="fg"><label class="req">Date</label><input type="date" id="xpDate"></div>
+      <div class="fg"><label>Paid By</label><input type="text" id="xpPaidBy" placeholder="Name"></div>
+    </div>
+    <div class="fg">
+      <label class="req">Category</label>
+      <div class="cat-grid">
+        <button class="cat-btn" data-cat="Fuel Purchase" onclick="selCat('Fuel Purchase')"><span class="ci">🛢️</span>Fuel Purchase</button>
+        <button class="cat-btn" data-cat="Salaries" onclick="selCat('Salaries')"><span class="ci">👷</span>Salaries</button>
+        <button class="cat-btn" data-cat="Maintenance" onclick="selCat('Maintenance')"><span class="ci">🔧</span>Maintenance</button>
+        <button class="cat-btn" data-cat="Utilities" onclick="selCat('Utilities')"><span class="ci">💡</span>Utilities</button>
+        <button class="cat-btn" data-cat="Transport" onclick="selCat('Transport')"><span class="ci">🚚</span>Transport</button>
+        <button class="cat-btn" data-cat="Office" onclick="selCat('Office')"><span class="ci">🖊️</span>Office</button>
+        <button class="cat-btn" data-cat="Taxes & Fees" onclick="selCat('Taxes & Fees')"><span class="ci">📋</span>Taxes & Fees</button>
+        <button class="cat-btn" data-cat="Security" onclick="selCat('Security')"><span class="ci">🔒</span>Security</button>
+        <button class="cat-btn" data-cat="Other" onclick="selCat('Other')"><span class="ci">📦</span>Other</button>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="req">Payment Method</label>
+      <div class="pay-grid">
+        <button class="pay-btn" data-pay="Cash" onclick="selPay('Cash')">💵 Cash</button>
+        <button class="pay-btn" data-pay="Mobile Money" onclick="selPay('Mobile Money')">📱 Mobile Money</button>
+        <button class="pay-btn" data-pay="Bank Transfer" onclick="selPay('Bank Transfer')">🏦 Bank Transfer</button>
+        <button class="pay-btn" data-pay="Cheque" onclick="selPay('Cheque')">📄 Cheque</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">💰 Amount & Description</div>
+    <div class="fg">
+      <label class="req">Amount (UGX)</label>
+      <div class="input-pfx">
+        <input type="number" id="xpAmount" placeholder="0" step="100" min="0" oninput="updateExpAmt()">
+      </div>
+    </div>
+    <div class="exp-amt-disp" id="xpAmtDisp">
+      <div class="exp-amt-big" id="xpAmtBig">—</div>
+      <div class="exp-amt-lbl">Ugandan Shillings</div>
+    </div>
+    <div class="fg"><label>Description / Supplier</label><input type="text" id="xpDesc" placeholder="Invoice #, supplier name, details..."></div>
+    <div class="fg"><label>Receipt / Reference No.</label><input type="text" id="xpRef" placeholder="Optional reference number"></div>
+  </div>
+  <button class="btn btn-rose" onclick="saveExp()">💸 Save Expense</button>
+  <button class="btn btn-sec" onclick="clearExp()">🔄 Clear Form</button>
+  <div style="margin-top:18px">
+    <div class="sh" style="font-size:14px">Recent Expenses</div>
+    <div class="rl" id="expQuickList"></div>
+  </div>
+</div>
+
+<!-- ═══════════ RECORDS ═══════════ -->
+<div class="page" id="page-records">
+  <div class="sh">📋 Records</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+    <button class="btn btn-g" id="recTabFuel" onclick="switchRecTab('fuel')" style="padding:10px;font-size:12px">⛽ Fuel Records</button>
+    <button class="btn btn-sec" id="recTabExp" onclick="switchRecTab('exp')" style="padding:10px;font-size:12px">💸 Expenses</button>
+  </div>
+  <div id="fuelRecView">
+    <div class="fb">
+      <button class="fbtn active" onclick="filt('All',this)">All</button>
+      <button class="fbtn" onclick="filt('Petrol',this)">🟢 Petrol</button>
+      <button class="fbtn" onclick="filt('Diesel',this)">🟡 Diesel</button>
+      <button class="fbtn" onclick="filt('Kerosene',this)">🟣 Kerosene</button>
+      <button class="fbtn" onclick="filt('Alert',this)">🚨 Alerts</button>
+    </div>
+    <div class="rl" id="rList"></div>
+  </div>
+  <div id="expRecView" style="display:none">
+    <div class="fb" id="expFiltBar">
+      <button class="fbtn exp-active" onclick="filtExp('All',this)">All</button>
+      <button class="fbtn" onclick="filtExp('Fuel Purchase',this)">🛢️ Fuel</button>
+      <button class="fbtn" onclick="filtExp('Salaries',this)">👷 Salaries</button>
+      <button class="fbtn" onclick="filtExp('Maintenance',this)">🔧 Maint.</button>
+      <button class="fbtn" onclick="filtExp('Utilities',this)">💡 Utils</button>
+      <button class="fbtn" onclick="filtExp('Other',this)">📦 Other</button>
+    </div>
+    <div class="rl" id="expList"></div>
+  </div>
+</div>
+
+<!-- ═══════════ DASHBOARD ═══════════ -->
+<div class="page" id="page-dash">
+  <div class="sh">📊 Dashboard</div>
+  <div style="background:linear-gradient(135deg,var(--gold-dim),var(--gold));border-radius:var(--radius);padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px">
+    <div style="font-size:28px">⛽</div>
+    <div>
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--navy)">HALAL ENERGY</div>
+      <div style="font-size:10px;color:rgba(10,22,40,.7);margin-top:2px" id="dToday"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">⚡ Today's Fuel Sales</div>
+    <div class="kg">
+      <div class="kc"><div class="kl">Petrol</div><div class="kv p" id="kP">0</div><div class="ku">Liters</div></div>
+      <div class="kc"><div class="kl">Diesel</div><div class="kv d" id="kD">0</div><div class="ku">Liters</div></div>
+      <div class="kc"><div class="kl">Kerosene</div><div class="kv k" id="kK">0</div><div class="ku">Liters</div></div>
+      <div class="kc"><div class="kl">Total</div><div class="kv t" id="kT">0</div><div class="ku">Liters</div></div>
+    </div>
+    <div class="sb"><div class="sb-lbl"><span>Petrol</span><span id="pp">0%</span></div><div class="sb-t"><div class="sb-f fp" id="bp" style="width:0%"></div></div></div>
+    <div class="sb"><div class="sb-lbl"><span>Diesel</span><span id="pd">0%</span></div><div class="sb-t"><div class="sb-f fd" id="bd" style="width:0%"></div></div></div>
+    <div class="sb"><div class="sb-lbl"><span>Kerosene</span><span id="pk">0%</span></div><div class="sb-t"><div class="sb-f fk" id="bk" style="width:0%"></div></div></div>
+  </div>
+  <div class="card">
+    <div class="ct">💸 Expenses</div>
+    <div class="kg">
+      <div class="kc"><div class="kl">Today</div><div class="kv e" id="kExp">0</div><div class="ku">UGX</div></div>
+      <div class="kc"><div class="kl">This Month</div><div class="kv e" id="kExpMtd">0</div><div class="ku">UGX</div></div>
+    </div>
+    <div id="topCats"></div>
+  </div>
+  <div class="card">
+    <div class="ct">📅 Month-to-Date Fuel</div>
+    <div class="kg">
+      <div class="kc"><div class="kl">MTD Petrol</div><div class="kv p" id="mP">0</div><div class="ku">Liters</div></div>
+      <div class="kc"><div class="kl">MTD Diesel</div><div class="kv d" id="mD">0</div><div class="ku">Liters</div></div>
+      <div class="kc"><div class="kl">MTD Kerosene</div><div class="kv k" id="mK">0</div><div class="ku">Liters</div></div>
+      <div class="kc"><div class="kl">MTD Total</div><div class="kv t" id="mT">0</div><div class="ku">Liters</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">⚠️ Variance Alerts</div>
+    <div id="vSum"></div>
+  </div>
+  <div class="card" style="text-align:center;padding:14px">
+    <div style="font-family:'DM Mono',monospace;font-size:28px;font-weight:500;color:var(--gold)" id="totRec">0</div>
+    <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:3px">Total Records (Fuel + Expenses)</div>
+  </div>
+</div>
+
+<!-- ═══════════ EXPORT ═══════════ -->
+<div class="page" id="page-export">
+  <div class="sh">⬇️ Export Report</div>
+  <div class="card">
+    <div class="ct">📅 Date Range & Filter</div>
+    <div class="fr">
+      <div class="fg"><label>From</label><input type="date" id="xFrom"></div>
+      <div class="fg"><label>To</label><input type="date" id="xTo"></div>
+    </div>
+    <div class="fg">
+      <label>Fuel Product Filter</label>
+      <select id="xProd">
+        <option value="All">All Products</option>
+        <option value="Petrol">Petrol</option>
+        <option value="Diesel">Diesel</option>
+        <option value="Kerosene">Kerosene</option>
+      </select>
+    </div>
+  </div>
+  <div class="do" onclick="dlExcel()">
+    <div class="di">📊</div>
+    <div class="dinfo">
+      <h3>Download Excel (.xlsx)</h3>
+      <p>4 sheets: Fuel Data · Daily Summary · Variance · <strong>Expenses Report</strong></p>
+    </div>
+  </div>
+  <div class="do" onclick="dlPDF()">
+    <div class="di">📄</div>
+    <div class="dinfo">
+      <h3>Download PDF Report</h3>
+      <p>Branded Halal Energy report with fuel summary + <strong>expenses by category</strong> + full transaction list.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:6px">
+    <div class="ct" style="margin-bottom:10px">💾 Data Management</div>
+    <button class="btn btn-danger" onclick="clearAll()">🗑️ Clear All Data</button>
+  </div>
+</div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+let recs=JSON.parse(localStorage.getItem('he_recs')||'[]');
+let exps=JSON.parse(localStorage.getItem('he_exps')||'[]');
+let selPrd='',selPmp='',selCatV='',selPayV='';
+let curFilt='All',curExpFilt='All';
+let deferredPrompt=null;
+
+const catIcon={'Fuel Purchase':'🛢️','Salaries':'👷','Maintenance':'🔧','Utilities':'💡','Transport':'🚚','Office':'🖊️','Taxes & Fees':'📋','Security':'🔒','Other':'📦'};
+
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('installBanner').classList.add('show');document.getElementById('installBtn').classList.add('visible');});
+window.addEventListener('appinstalled',()=>{document.getElementById('installBanner').classList.remove('show');document.getElementById('installBtn').classList.remove('visible');toast('✅ App installed!');});
+function triggerInstall(){if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.then(()=>{deferredPrompt=null;});}else alert('iPhone: tap Share ⬆️ → "Add to Home Screen" → Add');}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  const today=new Date().toISOString().split('T')[0];
+  document.getElementById('eDate').value=today;
+  document.getElementById('xpDate').value=today;
+  document.getElementById('xFrom').value=today.slice(0,7)+'-01';
+  document.getElementById('xTo').value=today;
+  document.getElementById('hDate').textContent=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+  document.getElementById('dToday').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  renderRecs();renderExpQuick();updateDash();
+});
+
+function goTab(id,el){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.getElementById('page-'+id).classList.add('active');el.classList.add('active');if(id==='dash')updateDash();if(id==='records')renderRecs();if(id==='expenses')renderExpQuick();}
+
+function switchRecTab(which){
+  if(which==='fuel'){
+    document.getElementById('fuelRecView').style.display='block';
+    document.getElementById('expRecView').style.display='none';
+    document.getElementById('recTabFuel').className='btn btn-g';document.getElementById('recTabFuel').style='padding:10px;font-size:12px';
+    document.getElementById('recTabExp').className='btn btn-sec';document.getElementById('recTabExp').style='padding:10px;font-size:12px';
+    renderRecs();
+  }else{
+    document.getElementById('fuelRecView').style.display='none';
+    document.getElementById('expRecView').style.display='block';
+    document.getElementById('recTabFuel').className='btn btn-sec';document.getElementById('recTabFuel').style='padding:10px;font-size:12px';
+    document.getElementById('recTabExp').className='btn btn-rose';document.getElementById('recTabExp').style='padding:10px;font-size:12px';
+    renderExpList();
+  }
+}
+
+function selProd(p){selPrd=p;document.querySelectorAll('.pb').forEach(b=>b.classList.remove('sel'));document.querySelector(`.pb[data-p="${p}"]`).classList.add('sel');}
+function selPump(p){selPmp=p;document.querySelectorAll('.pmp').forEach(b=>b.classList.remove('sel'));document.querySelector(`.pmp[data-pump="${p}"]`).classList.add('sel');}
+function selCat(c){selCatV=c;document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('sel'));document.querySelector(`.cat-btn[data-cat="${c}"]`).classList.add('sel');}
+function selPay(p){selPayV=p;document.querySelectorAll('.pay-btn').forEach(b=>b.classList.remove('sel'));document.querySelector(`.pay-btn[data-pay="${p}"]`).classList.add('sel');}
+
+function calc(){
+  const oM=parseFloat(document.getElementById('eOM').value)||0;
+  const cM=parseFloat(document.getElementById('eCM').value)||0;
+  const tO=parseFloat(document.getElementById('eTO').value)||0;
+  const dl=parseFloat(document.getElementById('eDL').value)||0;
+  const dip=parseFloat(document.getElementById('eDip').value);
+  const L=cM>oM?cM-oM:0,tC=tO+dl-L;
+  const V=!isNaN(dip)&&(tO||dl)?tC-dip:null;
+  document.getElementById('aLS').textContent=L>0?L.toFixed(2)+' L':'—';
+  document.getElementById('aTC').textContent=(tO||dl)?tC.toFixed(2)+' L':'—';
+  const vd=document.getElementById('vDisp');
+  if(V!==null){vd.style.display='flex';document.getElementById('vVal').textContent=(V>=0?'+':'')+V.toFixed(2)+' L';const a=Math.abs(V);const cls=a<=50?'ok':a<=150?'warn':'alert';vd.className='vd '+cls;document.getElementById('vStatus').className='vs '+cls;document.getElementById('vStatus').textContent=a<=50?'✅ OK':a<=150?'⚠️ Check':'🚨 Alert!';}
+  else{vd.style.display='none';}
+}
+
+function updateExpAmt(){
+  const v=parseFloat(document.getElementById('xpAmount').value)||0;
+  const d=document.getElementById('xpAmtDisp');
+  if(v>0){d.style.display='block';document.getElementById('xpAmtBig').textContent=fmtC(v);}
+  else{d.style.display='none';}
+}
+
+function save(){
+  const date=document.getElementById('eDate').value;
+  const att=document.getElementById('eAtt').value.trim();
+  const oM=parseFloat(document.getElementById('eOM').value);
+  const cM=parseFloat(document.getElementById('eCM').value);
+  const tO=parseFloat(document.getElementById('eTO').value);
+  const dl=parseFloat(document.getElementById('eDL').value)||0;
+  const dip=parseFloat(document.getElementById('eDip').value);
+  const notes=document.getElementById('eNotes').value.trim();
+  if(!date||!selPmp||!selPrd){toast('⚠️ Fill in date, pump & product',true);return}
+  if(isNaN(oM)||isNaN(cM)){toast('⚠️ Enter meter readings',true);return}
+  if(cM<oM){toast('⚠️ Closing ≥ opening meter',true);return}
+  if(isNaN(tO)){toast('⚠️ Enter opening stock',true);return}
+  const L=cM-oM,tC=tO+dl-L,V=!isNaN(dip)?tC-dip:null;
+  let vs='—';if(V!==null){const a=Math.abs(V);vs=a<=50?'✅ OK':a<=150?'⚠️ Check':'🚨 Alert';}
+  recs.unshift({id:Date.now(),date,pump:selPmp,product:selPrd,openMeter:oM,closeMeter:cM,liters:L,tankOpen:tO,deliveries:dl,dip:isNaN(dip)?null:dip,tankClose:tC,variance:V,varStatus:vs,attendant:att,notes,ts:new Date().toISOString()});
+  localStorage.setItem('he_recs',JSON.stringify(recs));
+  toast('✅ Fuel entry saved!');clearF();updateDash();
+}
+
+function saveExp(){
+  const date=document.getElementById('xpDate').value;
+  const paidBy=document.getElementById('xpPaidBy').value.trim();
+  const amount=parseFloat(document.getElementById('xpAmount').value);
+  const desc=document.getElementById('xpDesc').value.trim();
+  const ref=document.getElementById('xpRef').value.trim();
+  if(!date){toast('⚠️ Enter a date',true);return}
+  if(!selCatV){toast('⚠️ Select a category',true);return}
+  if(!selPayV){toast('⚠️ Select payment method',true);return}
+  if(isNaN(amount)||amount<=0){toast('⚠️ Enter a valid amount',true);return}
+  exps.unshift({id:Date.now(),date,category:selCatV,paymentMethod:selPayV,amount,description:desc,reference:ref,paidBy,ts:new Date().toISOString()});
+  localStorage.setItem('he_exps',JSON.stringify(exps));
+  toast('💸 Expense saved!');clearExp();renderExpQuick();updateDash();
+}
+
+function clearF(){
+  ['eOM','eCM','eTO','eDL','eDip','eNotes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('aLS').textContent='—';document.getElementById('aTC').textContent='—';
+  document.getElementById('vDisp').style.display='none';
+  selPrd='';selPmp='';document.querySelectorAll('.pb,.pmp').forEach(b=>b.classList.remove('sel'));
+}
+function clearExp(){
+  ['xpAmount','xpDesc','xpRef','xpPaidBy'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('xpAmtDisp').style.display='none';
+  selCatV='';selPayV='';document.querySelectorAll('.cat-btn,.pay-btn').forEach(b=>b.classList.remove('sel'));
+}
+
+function renderRecs(f=curFilt){
+  curFilt=f;const list=document.getElementById('rList');
+  let data=recs;
+  if(f==='Alert')data=recs.filter(r=>r.variance!==null&&Math.abs(r.variance)>50);
+  else if(f!=='All')data=recs.filter(r=>r.product===f);
+  if(!data.length){list.innerHTML='<div class="empty"><div class="empty-ico">📋</div><p>No fuel records yet.<br>Add your first entry in the Entry tab.</p></div>';return;}
+  list.innerHTML=data.map(r=>{
+    const a=r.variance!==null?Math.abs(r.variance):null;
+    const vc=a===null?'':(a<=50?'ok':a<=150?'warn':'alert');
+    return`<div class="rc ${r.product.toLowerCase()}">
+      <button class="rdel" onclick="delRec(${r.id})">✕</button>
+      <div class="rh">
+        <div><div class="rp ${r.product.toLowerCase()}">${r.product} · ${r.pump}</div><div class="rm">${fmtDate(r.date)}${r.attendant?' · '+r.attendant:''}</div></div>
+        ${r.variance!==null?`<span class="rv ${vc}">${a<=50?'✅':a<=150?'⚠️':'🚨'} ${r.variance>=0?'+':''}${r.variance.toFixed(1)}L</span>`:''}
+      </div>
+      <div class="rb">
+        <div class="rs"><div class="rsv">${r.liters.toFixed(1)}</div><div class="rsk">Liters Sold</div></div>
+        <div class="rs"><div class="rsv">${r.tankClose.toFixed(1)}</div><div class="rsk">Tank Close</div></div>
+        <div class="rs"><div class="rsv">${r.dip!==null?r.dip.toFixed(1):'—'}</div><div class="rsk">Dip Read</div></div>
+      </div>
+      ${r.notes?`<div style="margin-top:8px;font-size:10px;color:var(--muted);font-style:italic">"${r.notes}"</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function renderExpList(f=curExpFilt){
+  curExpFilt=f;const list=document.getElementById('expList');
+  let data=exps;
+  if(f!=='All')data=exps.filter(e=>e.category===f);
+  if(!data.length){list.innerHTML='<div class="empty"><div class="empty-ico">💸</div><p>No expenses recorded yet.</p></div>';return;}
+  list.innerHTML=data.map(e=>`
+    <div class="ec">
+      <button class="rdel" onclick="delExp(${e.id})">✕</button>
+      <div class="ec-head">
+        <div class="ec-cat">${catIcon[e.category]||'📦'} ${e.category}</div>
+        <div class="ec-amount">UGX ${fmtC(e.amount)}</div>
+      </div>
+      <div class="ec-meta">${fmtDate(e.date)}${e.paidBy?' · '+e.paidBy:''}</div>
+      <div style="margin-bottom:5px"><span class="ec-pay">${e.paymentMethod}</span>${e.reference?` <span style="font-size:9px;color:var(--muted);margin-left:6px">Ref: ${e.reference}</span>`:''}</div>
+      ${e.description?`<div class="ec-desc">"${e.description}"</div>`:''}
+    </div>`).join('');
+}
+
+function renderExpQuick(){
+  const el=document.getElementById('expQuickList');
+  if(!exps.length){el.innerHTML='<div class="empty" style="padding:20px 0"><div class="empty-ico">💸</div><p>No expenses yet.<br>Record your first expense above.</p></div>';return;}
+  el.innerHTML=exps.slice(0,5).map(e=>`
+    <div class="ec" style="margin-bottom:9px">
+      <button class="rdel" onclick="delExpQ(${e.id})">✕</button>
+      <div class="ec-head">
+        <div class="ec-cat">${catIcon[e.category]||'📦'} ${e.category}</div>
+        <div class="ec-amount">UGX ${fmtC(e.amount)}</div>
+      </div>
+      <div class="ec-meta">${fmtDate(e.date)} · <span class="ec-pay">${e.paymentMethod}</span></div>
+      ${e.description?`<div class="ec-desc">"${e.description}"</div>`:''}
+    </div>`).join('');
+}
+
+function filt(f,btn){document.querySelectorAll('#fuelRecView .fbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderRecs(f);}
+function filtExp(f,btn){document.querySelectorAll('#expFiltBar .fbtn').forEach(b=>{b.classList.remove('active');b.classList.remove('exp-active');});btn.classList.add('exp-active');renderExpList(f);}
+
+function delRec(id){if(!confirm('Delete this fuel record?'))return;recs=recs.filter(r=>r.id!==id);localStorage.setItem('he_recs',JSON.stringify(recs));renderRecs();updateDash();toast('🗑️ Deleted');}
+function delExp(id){if(!confirm('Delete this expense?'))return;exps=exps.filter(e=>e.id!==id);localStorage.setItem('he_exps',JSON.stringify(exps));renderExpList();renderExpQuick();updateDash();toast('🗑️ Deleted');}
+function delExpQ(id){if(!confirm('Delete this expense?'))return;exps=exps.filter(e=>e.id!==id);localStorage.setItem('he_exps',JSON.stringify(exps));renderExpQuick();updateDash();toast('🗑️ Deleted');}
+
+function updateDash(){
+  const today=new Date().toISOString().split('T')[0];
+  const mo=today.slice(0,7);
+  const tr=recs.filter(r=>r.date===today);
+  const mr=recs.filter(r=>r.date.startsWith(mo));
+  const sm=(arr,p)=>arr.filter(r=>r.product===p).reduce((s,r)=>s+r.liters,0);
+  const tP=sm(tr,'Petrol'),tD=sm(tr,'Diesel'),tK=sm(tr,'Kerosene'),tT=tP+tD+tK;
+  document.getElementById('kP').textContent=fmt(tP);
+  document.getElementById('kD').textContent=fmt(tD);
+  document.getElementById('kK').textContent=fmt(tK);
+  document.getElementById('kT').textContent=fmt(tT);
+  if(tT>0){
+    const pp=(tP/tT*100).toFixed(0),pd=(tD/tT*100).toFixed(0),pk=(tK/tT*100).toFixed(0);
+    document.getElementById('bp').style.width=pp+'%';document.getElementById('pp').textContent=pp+'%';
+    document.getElementById('bd').style.width=pd+'%';document.getElementById('pd').textContent=pd+'%';
+    document.getElementById('bk').style.width=pk+'%';document.getElementById('pk').textContent=pk+'%';
+  }
+  const mP=sm(mr,'Petrol'),mD=sm(mr,'Diesel'),mK=sm(mr,'Kerosene');
+  document.getElementById('mP').textContent=fmt(mP);
+  document.getElementById('mD').textContent=fmt(mD);
+  document.getElementById('mK').textContent=fmt(mK);
+  document.getElementById('mT').textContent=fmt(mP+mD+mK);
+
+  const todayExps=exps.filter(e=>e.date===today).reduce((s,e)=>s+e.amount,0);
+  const mtdExps=exps.filter(e=>e.date.startsWith(mo)).reduce((s,e)=>s+e.amount,0);
+  document.getElementById('kExp').textContent=fmtK(todayExps);
+  document.getElementById('kExpMtd').textContent=fmtK(mtdExps);
+
+  const catT={};
+  exps.filter(e=>e.date.startsWith(mo)).forEach(e=>{catT[e.category]=(catT[e.category]||0)+e.amount;});
+  const sorted=Object.entries(catT).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  document.getElementById('topCats').innerHTML=sorted.length?sorted.map(([cat,amt])=>`
+    <div class="sb">
+      <div class="sb-lbl"><span>${catIcon[cat]||'📦'} ${cat}</span><span>UGX ${fmtC(amt)}</span></div>
+      <div class="sb-t"><div class="sb-f fe" style="width:${mtdExps?(amt/mtdExps*100).toFixed(0):0}%"></div></div>
+    </div>`).join(''):'<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px 0">No expenses this month</div>';
+
+  const ok=recs.filter(r=>r.variance!==null&&Math.abs(r.variance)<=50).length;
+  const wn=recs.filter(r=>r.variance!==null&&Math.abs(r.variance)>50&&Math.abs(r.variance)<=150).length;
+  const al=recs.filter(r=>r.variance!==null&&Math.abs(r.variance)>150).length;
+  document.getElementById('vSum').innerHTML=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
+    <div style="background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.2);border-radius:10px;padding:11px"><div style="font-family:'DM Mono',monospace;font-size:20px;color:#2dd4bf">${ok}</div><div style="font-size:9px;color:var(--muted);margin-top:3px">✅ OK</div></div>
+    <div style="background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.2);border-radius:10px;padding:11px"><div style="font-family:'DM Mono',monospace;font-size:20px;color:#fbbf24">${wn}</div><div style="font-size:9px;color:var(--muted);margin-top:3px">⚠️ Check</div></div>
+    <div style="background:rgba(251,113,133,.07);border:1px solid rgba(251,113,133,.2);border-radius:10px;padding:11px"><div style="font-family:'DM Mono',monospace;font-size:20px;color:#fb7185">${al}</div><div style="font-size:9px;color:var(--muted);margin-top:3px">🚨 Alert</div></div>
+  </div>`;
+  document.getElementById('totRec').textContent=recs.length+exps.length;
+}
+
+function getExData(){
+  const from=document.getElementById('xFrom').value,to=document.getElementById('xTo').value,pr=document.getElementById('xProd').value;
+  return recs.filter(r=>{const inR=(!from||r.date>=from)&&(!to||r.date<=to);const inP=pr==='All'||r.product===pr;return inR&&inP;});
+}
+function getExpsData(){
+  const from=document.getElementById('xFrom').value,to=document.getElementById('xTo').value;
+  return exps.filter(e=>(!from||e.date>=from)&&(!to||e.date<=to));
+}
+
+function dlExcel(){
+  const data=getExData(),expData=getExpsData();
+  if(!data.length&&!expData.length){toast('⚠️ No data in selected range',true);return;}
+  const wb=XLSX.utils.book_new();
+  if(data.length){
+    const hdr=['Date','Pump','Product','Opening Meter','Closing Meter','Liters Sold','Tank Opening','Deliveries','Dip Reading','Tank Closing','Variance','Status','Attendant','Notes'];
+    const rows=data.map(r=>[r.date,r.pump,r.product,r.openMeter,r.closeMeter,+r.liters.toFixed(2),r.tankOpen,r.deliveries,r.dip??'',+r.tankClose.toFixed(2),r.variance!==null?+r.variance.toFixed(2):'',r.varStatus,r.attendant,r.notes]);
+    const ws1=XLSX.utils.aoa_to_sheet([['HALAL ENERGY — FUEL TRACKING DATA'],[],hdr,...rows]);
+    ws1['!cols']=hdr.map(()=>({wch:16}));XLSX.utils.book_append_sheet(wb,ws1,'Fuel Data');
+    const byD={};data.forEach(r=>{if(!byD[r.date])byD[r.date]={Petrol:0,Diesel:0,Kerosene:0};byD[r.date][r.product]=(byD[r.date][r.product]||0)+r.liters;});
+    const sh=['Date','Petrol (L)','Diesel (L)','Kerosene (L)','Total (L)'];
+    const sr=Object.entries(byD).sort().map(([d,v])=>[d,+v.Petrol.toFixed(2),+v.Diesel.toFixed(2),+v.Kerosene.toFixed(2),+(v.Petrol+v.Diesel+v.Kerosene).toFixed(2)]);
+    const tot=sr.reduce((a,r)=>{a[1]+=r[1];a[2]+=r[2];a[3]+=r[3];a[4]+=r[4];return a;},['TOTAL',0,0,0,0]);
+    const ws2=XLSX.utils.aoa_to_sheet([['HALAL ENERGY — DAILY SUMMARY'],[],sh,...sr,tot]);
+    ws2['!cols']=sh.map(()=>({wch:14}));XLSX.utils.book_append_sheet(wb,ws2,'Daily Summary');
+    const vd=data.filter(r=>r.variance!==null);
+    const vh=['Date','Pump','Product','Tank Close','Dip Read','Variance','Status'];
+    const vr=vd.map(r=>[r.date,r.pump,r.product,+r.tankClose.toFixed(2),r.dip,+r.variance.toFixed(2),r.varStatus]);
+    const ws3=XLSX.utils.aoa_to_sheet([['HALAL ENERGY — VARIANCE REPORT'],[],vh,...vr]);
+    ws3['!cols']=vh.map(()=>({wch:14}));XLSX.utils.book_append_sheet(wb,ws3,'Variance Report');
+  }
+  if(expData.length){
+    const catT={};expData.forEach(e=>{catT[e.category]=(catT[e.category]||0)+e.amount;});
+    const expTot=expData.reduce((s,e)=>s+e.amount,0);
+    const catRows=Object.entries(catT).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>[cat,amt,expTot?(amt/expTot*100).toFixed(1)+'%':'0%']);
+    const eh=['Date','Category','Amount (UGX)','Payment Method','Paid By','Description','Reference'];
+    const er=expData.map(e=>[e.date,e.category,e.amount,e.paymentMethod,e.paidBy,e.description,e.reference]);
+    const ws4=XLSX.utils.aoa_to_sheet([['HALAL ENERGY — EXPENSES REPORT'],[],['SUMMARY BY CATEGORY'],['Category','Amount (UGX)','% of Total'],...catRows,['TOTAL',expTot,'100%'],[],[],['ALL EXPENSES'],eh,...er]);
+    ws4['!cols']=eh.map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,ws4,'Expenses');
+  }
+  const from=document.getElementById('xFrom').value,to=document.getElementById('xTo').value;
+  XLSX.writeFile(wb,`HalalEnergy_${from}_${to}.xlsx`);
+  toast('📊 Excel downloaded!');
+}
+
+function dlPDF(){
+  const data=getExData(),expData=getExpsData();
+  if(!data.length&&!expData.length){toast('⚠️ No data in selected range',true);return;}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const from=document.getElementById('xFrom').value,to=document.getElementById('xTo').value;
+  const gen=new Date().toLocaleDateString('en-GB');
+  doc.setFillColor(10,22,40);doc.rect(0,0,210,36,'F');
+  doc.setFillColor(201,168,76);doc.rect(0,33,210,3,'F');
+  doc.setTextColor(201,168,76);doc.setFontSize(18);doc.setFont('helvetica','bold');doc.text('HALAL ENERGY',14,14);
+  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(100,116,139);
+  doc.text('PETROL STATION — FUEL & EXPENSES REPORT',14,21);
+  doc.text(`Period: ${from} to ${to}   |   Generated: ${gen}`,14,28);
+  let y=46;
+  if(data.length){
+    const byP={Petrol:0,Diesel:0,Kerosene:0};data.forEach(r=>{byP[r.product]=(byP[r.product]||0)+r.liters;});
+    const gT=byP.Petrol+byP.Diesel+byP.Kerosene;
+    doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(10,22,40);doc.text('FUEL SUMMARY',14,y);y+=5;
+    doc.autoTable({startY:y,head:[['Product','Liters Sold','% Share']],
+      body:[['Petrol',byP.Petrol.toFixed(2)+' L',gT?(byP.Petrol/gT*100).toFixed(1)+'%':'0%'],['Diesel',byP.Diesel.toFixed(2)+' L',gT?(byP.Diesel/gT*100).toFixed(1)+'%':'0%'],['Kerosene',byP.Kerosene.toFixed(2)+' L',gT?(byP.Kerosene/gT*100).toFixed(1)+'%':'0%'],['TOTAL',gT.toFixed(2)+' L','100%']],
+      styles:{fontSize:9,cellPadding:3},headStyles:{fillColor:[10,22,40],textColor:[201,168,76],fontStyle:'bold'},alternateRowStyles:{fillColor:[241,245,249]},margin:{left:14,right:14}});
+    y=doc.lastAutoTable.finalY+10;
+    const byD={};data.forEach(r=>{if(!byD[r.date])byD[r.date]={Petrol:0,Diesel:0,Kerosene:0};byD[r.date][r.product]+=r.liters;});
+    if(y>200){doc.addPage();y=20;}
+    doc.setFont('helvetica','bold');doc.setTextColor(10,22,40);doc.text('DAILY FUEL SUMMARY',14,y);y+=4;
+    doc.autoTable({startY:y,head:[['Date','Petrol (L)','Diesel (L)','Kerosene (L)','Total (L)']],
+      body:Object.entries(byD).sort().map(([d,v])=>[d,v.Petrol.toFixed(2),v.Diesel.toFixed(2),v.Kerosene.toFixed(2),(v.Petrol+v.Diesel+v.Kerosene).toFixed(2)]),
+      styles:{fontSize:8,cellPadding:2.5},headStyles:{fillColor:[17,34,64],textColor:[241,245,249],fontStyle:'bold'},alternateRowStyles:{fillColor:[248,250,252]},margin:{left:14,right:14}});
+    y=doc.lastAutoTable.finalY+10;
+  }
+  if(expData.length){
+    if(y>200){doc.addPage();y=20;}
+    const catT={};expData.forEach(e=>{catT[e.category]=(catT[e.category]||0)+e.amount;});
+    const expTot=expData.reduce((s,e)=>s+e.amount,0);
+    const catRows=Object.entries(catT).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>[cat,'UGX '+fmtC(amt),(amt/expTot*100).toFixed(1)+'%']);
+    doc.setFont('helvetica','bold');doc.setTextColor(10,22,40);doc.text('EXPENSES BY CATEGORY',14,y);y+=4;
+    doc.autoTable({startY:y,head:[['Category','Amount','% of Total']],
+      body:[...catRows,['TOTAL','UGX '+fmtC(expTot),'100%']],
+      styles:{fontSize:9,cellPadding:3},headStyles:{fillColor:[120,20,50],textColor:[255,255,255],fontStyle:'bold'},alternateRowStyles:{fillColor:[255,245,247]},margin:{left:14,right:14}});
+    y=doc.lastAutoTable.finalY+10;
+    if(y>200){doc.addPage();y=20;}
+    doc.setFont('helvetica','bold');doc.text('EXPENSE TRANSACTIONS',14,y);y+=4;
+    doc.autoTable({startY:y,head:[['Date','Category','Amount (UGX)','Payment','Description']],
+      body:expData.map(e=>[e.date,e.category,'UGX '+fmtC(e.amount),e.paymentMethod,e.description||'—']),
+      styles:{fontSize:7.5,cellPadding:2},headStyles:{fillColor:[120,20,50],textColor:[255,255,255],fontStyle:'bold'},alternateRowStyles:{fillColor:[255,248,250]},margin:{left:14,right:14}});
+  }
+  const pages=doc.internal.getNumberOfPages();
+  for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(100,116,139);doc.text(`Halal Energy Petrol Station  ·  Fuel & Expenses Report  ·  Page ${i} of ${pages}`,14,290);doc.setFillColor(201,168,76);doc.rect(0,292,210,2,'F');}
+  doc.save(`HalalEnergy_Report_${from}_${to}.pdf`);
+  toast('📄 PDF downloaded!');
+}
+
+function fmt(n){return n>=1000?(n/1000).toFixed(1)+'k':n.toFixed(0);}
+function fmtK(n){return n>=1000000?(n/1000000).toFixed(1)+'M':n>=1000?(n/1000).toFixed(0)+'K':n.toFixed(0);}
+function fmtC(n){return n.toLocaleString('en-UG',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function fmtDate(d){const[y,m,day]=d.split('-');const mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return`${day} ${mn[+m-1]} ${y}`;}
+function toast(msg,err=false){const t=document.getElementById('toast');t.textContent=msg;t.style.borderColor=err?'rgba(251,113,133,.4)':'rgba(45,212,191,.4)';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
+function clearAll(){if(!confirm('Delete ALL fuel records AND expenses? Cannot be undone.'))return;recs=[];exps=[];localStorage.setItem('he_recs',JSON.stringify(recs));localStorage.setItem('he_exps',JSON.stringify(exps));updateDash();renderRecs();renderExpQuick();toast('🗑️ All data cleared');}
+</script>
+</body>
+</html>
